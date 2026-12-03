@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Akkumulátor-teszter segéd</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+:root{--bg:#050b16;--sf:#0a1626;--ln:#16304c;--tx:#e4f0fb;--mu:#8aa6c1;--ac:#38bdf8;--ok:#34d399;--wn:#fbbf24;--bd:#f87171;color-scheme:dark}
+[data-t=light]{--bg:#eef5fb;--sf:#fff;--ln:#c9dcec;--tx:#0b1a2b;--mu:#4d6a85;--ac:#0369a1;--ok:#047857;--wn:#b45309;--bd:#b91c1c;color-scheme:light}
+*{box-sizing:border-box}html{scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+h1,h2,h3{font-family:"Barlow Condensed",system-ui,sans-serif;margin:0;letter-spacing:.2px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--ln);display:flex;align-items:center;gap:8px;padding:10px 14px}
+header h1{font-size:22px;flex:1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+button:hover{border-color:var(--ac)}button.p{background:var(--ac);color:#021018;border-color:var(--ac);font-weight:600}
+button.d{color:var(--bd)}:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.ic{width:40px;padding:0;font-size:18px}
+#sy{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mu)}#sy i{width:10px;height:10px;border-radius:50%;background:var(--mu)}
+#sy.ok i{background:var(--ok)}#sy.wk i{background:var(--wn)}#sy.er i{background:var(--bd)}
+nav{display:flex;gap:4px;padding:8px 14px;overflow-x:auto;border-bottom:1px solid var(--ln)}
+nav button{white-space:nowrap;border-radius:20px}nav button.on{background:var(--ac);color:#021018;border-color:var(--ac);font-weight:600}
+main{max-width:860px;margin:0 auto;padding:14px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:14px;margin-bottom:12px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:block;font-size:13px;color:var(--mu)}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin-top:3px;min-height:40px}
+.b{display:inline-block;padding:1px 9px;border-radius:12px;font-size:13px;border:1px solid currentColor}
+.ok{color:var(--ok)}.wn{color:var(--wn)}.bd{color:var(--bd)}.mu{color:var(--mu)}
+.pl{font:700 20px "Barlow Condensed";border:2px solid var(--tx);border-radius:5px;padding:0 8px;display:inline-block;letter-spacing:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}
+details{border-bottom:1px solid var(--ln);padding:8px 0}summary{cursor:pointer;font:600 19px "Barlow Condensed"}
+details p,details li{color:var(--tx);margin:6px 0}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--ln);padding:5px;text-align:left;vertical-align:top}
+#lg{font-size:13px;color:var(--mu);max-height:160px;overflow:auto}
+pre{white-space:pre-wrap;word-break:break-all;background:var(--bg);padding:8px;border-radius:8px;font-size:12px}
+dialog{background:var(--sf);color:var(--tx);border:1px solid var(--ln);border-radius:12px;max-width:520px;width:calc(100% - 24px)}
+dialog::backdrop{background:#000a}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
+</style></head><body>
+<header><h1>Akkumulátor-teszter segéd</h1>
+<button id="sy" title="Szinkronizálás most" onclick="sync(true)"><i></i><span>–</span></button>
+<button class="ic" title="GitHub beállítások" aria-label="GitHub beállítások" onclick="openCfg()">⚙</button>
+<button class="ic" id="th" title="Világos / sötét téma" aria-label="Téma váltása" onclick="theme()">◐</button></header>
+<nav id="nav"></nav><main id="m"></main>
+<main><div class="card"><h3>Napló</h3><div id="lg"></div></div></main>
+<dialog id="dc"><h3>GitHub beállítások</h3>
+<div class="g"><label>Felhasználó<input id="c_o"></label><label>Repository (privát)<input id="c_r"></label>
+<label>Ág<input id="c_b"></label><label>Fájl útvonala<input id="c_p"></label></div>
+<label>Token (fine-grained, a secure_db-hez „Contents: Read and write")<input id="c_t" type="password" autocomplete="off"></label>
+<p class="mu" style="font-size:13px">A token csak ebben a böngészőben marad (localStorage), a repositoryba nem kerül be.</p>
+<div class="row"><button class="p" onclick="saveCfg()">Mentés és szinkron</button><button onclick="expJ()">Export JSON</button>
+<label style="margin:0"><span class="b mu" style="cursor:pointer">Import JSON</span><input type="file" accept=".json" hidden onchange="impJ(this)"></label>
+<button onclick="dc.close()">Bezár</button></div></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),now=()=>Date.now();
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TYPES=['Regular Flooded','AGM Flat Plate','AGM Spiral','GEL','EFB'],STDS=['CCA','EN','SAE','DIN','IEC','CA','MCA','BCI','GB','JIS'];
+const VERD=['GOOD BATTERY','GOOD - RECHARGE','REPLACE','CHARGE - RETEST','BAD CELL','NORMAL','NO OUTPUT'];
+const KN={battery:'Akkumulátor-teszt (Battery Test)',cranking:'Önindító teszt (Cranking Test)',charging:'Töltési teszt (Charging Test)'};
+const FL={battery:[['soh','Egészségi állapot (SoH, State of Health) %'],['soc','Töltöttség (SoC, State of Charge) %'],['cca','Mért érték (Measured) A'],['volt','Feszültség (Voltage) V'],['rated','Névleges (Battery Rated) A'],['res','Belső ellenállás (Resistance) mΩ']],
+cranking:[['dur','Indítás ideje (Duration) ms'],['cv','Indítási feszültség (Cranking Voltage) V']],charging:[['unl','Terhelés nélkül (Unloaded) V'],['ld','Terheléssel (Loaded) V'],['rip','Hullámosság (Ripple) mV']]};
+let D=JSON.parse(localStorage.getItem('akku_d')||'null')||{cars:[],tests:[],del:[],log:[]};
+let C=Object.assign({owner:'easyapphub',repo:'secure_db',branch:'main',path:'akkuteszter/adatok.json',token:''},JSON.parse(localStorage.getItem('akku_c')||'{}'));
+let tab='cars',fc='',draft=null,sha=null,dirty=false,tm=null;
+/* téma */
+function theme(){const l=document.documentElement.dataset.t==='light'?'dark':'light';document.documentElement.dataset.t=l;localStorage.setItem('akku_t',l)}
+document.documentElement.dataset.t=localStorage.getItem('akku_t')||'dark';
+/* mentés + szinkron */
+function st(c,t){$('#sy').className=c;$('#sy span').textContent=t}
+function save(msg){if(msg)D.log.unshift({ts:now(),t:msg});D.log=D.log.slice(0,150);localStorage.setItem('akku_d',JSON.stringify(D));dirty=true;
+ if(C.token){st('wk','Nem mentett');clearTimeout(tm);tm=setTimeout(sync,1500)}else st('','Csak helyben');render()}
+const b64=s=>btoa(unescape(encodeURIComponent(s))),ub64=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
+function merge(a,b){const m={};[...(a.del||[]),...(b.del||[])].forEach(x=>{if(!m[x.id]||m[x.id].u<x.u)m[x.id]=x});const del=Object.values(m);
+ const mg=(x,y)=>{const o={};[...x,...y].forEach(i=>{if(!o[i.id]||(o[i.id].u||0)<(i.u||0))o[i.id]=i});return Object.values(o).filter(i=>!(m[i.id]&&m[i.id].u>=(i.u||0)))};
+ const lg={};[...a.log,...b.log].forEach(l=>lg[l.ts+l.t]=l);
+ return{cars:mg(a.cars,b.cars),tests:mg(a.tests,b.tests),del,log:Object.values(lg).sort((p,q)=>q.ts-p.ts).slice(0,150)}}
+async function sync(manual){
+ if(!C.token){if(manual)openCfg();return}
+ const u=`https://api.github.com/repos/${C.owner}/${C.repo}/contents/${C.path}`,h={Authorization:'Bearer '+C.token,Accept:'application/vnd.github+json'};
+ st('wk','Szinkronizálás…');
+ try{for(let n=0;n<3;n++){
+  let r=await fetch(u+'?ref='+C.branch,{headers:h,cache:'no-store'});
+  if(r.status===404)sha=null;else if(r.ok){const j=await r.json();sha=j.sha;D=merge(D,JSON.parse(ub64(j.content)))}else throw new Error(r.status===401?'Hibás token':'GET '+r.status);
+  const body={message:'Akkuteszter: mentés '+new Date().toISOString(),content:b64(JSON.stringify(D,null,1)),branch:C.branch};if(sha)body.sha=sha;
+  r=await fetch(u,{method:'PUT',headers:h,body:JSON.stringify(body)});
+  if(r.ok){localStorage.setItem('akku_d',JSON.stringify(D));dirty=false;st('ok','Szinkronizálva '+new Date().toLocaleTimeString('hu',{hour:'2-digit',minute:'2-digit'}));render();return}
+  if(r.status!==409&&r.status!==422)throw new Error('PUT '+r.status+(r.status===404?' (repo/jogosultság?)':''))}
+  throw new Error('Ütközés')}catch(e){st('er','Hiba: '+e.message)}}
+function openCfg(){c_o.value=C.owner;c_r.value=C.repo;c_b.value=C.branch;c_p.value=C.path;c_t.value=C.token;dc.showModal()}
+function saveCfg(){C={owner:c_o.value.trim(),repo:c_r.value.trim(),branch:c_b.value.trim()||'main',path:c_p.value.trim(),token:c_t.value.trim()};localStorage.setItem('akku_c',JSON.stringify(C));dc.close();sync(true)}
+function expJ(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,1)],{type:'application/json'}));a.download='akkuteszter.json';a.click()}
+function impJ(el){const f=el.files[0];if(!f)return;f.text().then(t=>{D=merge(D,JSON.parse(t));save('Import JSON');dc.close()})}
+/* rendszám */
+const plN=p=>p.toUpperCase().replace(/[^A-Z0-9]/g,''),plF=p=>/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(p)?p.slice(0,2)+' '+p.slice(2,5)+' '+p.slice(5):p;
+/* QR */
+async function decodeImg(file){const bm=await createImageBitmap(file);let s=Math.min(1,1800/Math.max(bm.width,bm.height));
+ const cv=document.createElement('canvas');cv.width=bm.width*s;cv.height=bm.height*s;const x=cv.getContext('2d');x.drawImage(bm,0,0,cv.width,cv.height);
+ if('BarcodeDetector' in window){try{const r=await new BarcodeDetector({formats:['qr_code']}).detect(cv);if(r[0])return r[0].rawValue}catch(e){}}
+ const d=x.getImageData(0,0,cv.width,cv.height),q=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});return q?q.data:null}
+const KM={soh:'soh',soc:'soc',measured:'cca',measuredcca:'cca',cca:'cca',voltage:'volt',volt:'volt',vol:'volt',rated:'rated',ratedvalue:'rated',rating:'rated',resistance:'res',ir:'res',internalresistance:'res',
+duration:'dur',startduration:'dur',crankingduration:'dur',crankingvoltage:'cv',startvoltage:'cv',startupvoltage:'cv',unloaded:'unl',unloadedvoltage:'unl',loaded:'ld',loadedvoltage:'ld',ripple:'rip',ripplevoltage:'rip',standard:'std',std:'std'};
+function parseQR(raw){const v={};let t=raw;try{t=decodeURIComponent(raw)}catch(e){}
+ const put=(k,val)=>{const m=KM[String(k).toLowerCase().replace(/[^a-z]/g,'')];if(m&&v[m]===undefined&&val!==''&&val!=null)v[m]=String(val).replace(',','.').replace(/[^\d.\-a-zA-Z]/g,'')};
+ try{const j=JSON.parse(t);(function w(o){for(const k in o){typeof o[k]==='object'&&o[k]?w(o[k]):put(k,o[k])}})(j)}catch(e){}
+ try{const u=new URL(t);u.searchParams.forEach((val,k)=>put(k,val));new URLSearchParams(u.hash.slice(1)).forEach((val,k)=>put(k,val))}catch(e){}
+ for(const m of t.matchAll(/([A-Za-z][A-Za-z _-]{1,24}?)\s*[:=]\s*(-?\d+(?:[.,]\d+)?)/g))put(m[1],m[2]);
+ const vd=(t.match(/GOOD\s*[-–]?\s*RECHARGE|GOOD\s*BATTERY|REPLACE|CHARGE\s*[-–]?\s*RETEST|BAD\s*CELL|NO\s*OUTPUT|NORMAL/i)||[''])[0].toUpperCase().replace(/\s*[-–]\s*/,' - ');
+ const kind=(v.unl||v.ld||v.rip)?'charging':(v.dur||v.cv)?'cranking':'battery';
+ if(v.std)v.std=v.std.toUpperCase();return{kind,v,verdict:vd}}
+async function onFile(el){const f=el.files[0];if(!f)return;let r=null;try{r=await decodeImg(f)}catch(e){}
+ if(!r){alert('Nem találtam QR-kódot a képen. Fotózd közelebbről, tükröződés nélkül, vagy illeszd be a tartalmát kézzel.');return}onRaw(r)}
+function onRaw(r){const p=parseQR(r);draft={kind:p.kind,v:p.v,verdict:p.verdict,raw:r,src:'qr'};render()}
+/* értékelés (ökölszabály) */
+function assess(t,car){const v=t.v,n=k=>parseFloat(v[k]),x=(car&&+car.volt)||12,f=x/12,o=[];
+ if(t.kind==='battery'){const r=n('cca')/n('rated');if(isFinite(r))o.push(r>=.8?['ok','CCA '+Math.round(r*100)+'% a névlegesből: jó tartalék']:r>=.6?['wn','CCA '+Math.round(r*100)+'%: figyeld gyakrabban']:['bd','CCA '+Math.round(r*100)+'%: téli indulás kockázatos']);
+  if(/REPLACE|BAD/.test(t.verdict))o.push(['bd','A teszter szerint csere kell']);else if(/GOOD BATTERY/.test(t.verdict))o.push(['ok','A teszter szerint egészséges'])}
+ if(t.kind==='cranking'){const c=n('cv');if(isFinite(c))o.push(c>=9.6*f?['ok','Indítási mélypont rendben (≥ '+9.6*f+' V)']:c>=9*f?['wn','Indítási mélypont határeset']:['bd','Indításkor túl mélyre esik a feszültség'])}
+ if(t.kind==='charging'){const u=n('unl'),l=n('ld'),p=n('rip');
+  if(isFinite(u))o.push(u>=13.5*f&&u<=14.9*f?['ok','Töltőfeszültség rendben']:['wn','Töltőfeszültség a tartományon kívül (okos generátornál lehet normális)']);
+  if(isFinite(l))o.push(l>=13.2*f?['ok','Terhelés alatt tartja a feszültséget']:['bd','Terhelés alatt leesik – generátor/szíj/kábel?']);
+  if(isFinite(p))o.push(p<=100?['ok','Hullámosság alacsony']:p<=500?['wn','Hullámosság emelkedett']:['bd','Nagy hullámosság – dióda hiba gyanú'])}
+ return o}
+/* nézetek */
+const TABS={cars:'Autók',test:'Új teszt',hist:'Előzmények (Review)',kb:'Tudástár'};
+function render(){$('#nav').innerHTML=Object.entries(TABS).map(([k,n])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';render()">${n}</button>`).join('');
+ $('#m').innerHTML={cars:vCars,test:vTest,hist:vHist,kb:vKb}[tab]();
+ $('#lg').innerHTML=D.log.slice(0,40).map(l=>`<div>${new Date(l.ts).toLocaleString('hu')} – ${esc(l.t)}</div>`).join('')||'Még nincs bejegyzés.'}
+const cn=id=>{const c=D.cars.find(c=>c.id===id);return c?plF(c.plate)+' '+(c.model||''):'(törölt autó)'};
+function vCars(){const e=window.ec||{},o=a=>a.map(x=>`<option ${e.type===x||e.std===x?'selected':''}>${x}</option>`).join('');
+ const list=D.cars.map(c=>{const l=D.tests.filter(t=>t.car===c.id&&t.kind==='battery').sort((a,b)=>b.d-a.d)[0],days=l?Math.floor((now()-l.d)/864e5):null;
+  return`<div class="card"><div class="row"><span class="pl">${esc(plF(c.plate))}</span><b>${esc(c.make)} ${esc(c.model)}</b><span class="mu">${esc(c.year)}</span></div>
+  <div class="mu">Akku: ${esc(c.brand||'–')} · ${esc(c.type)} · ${esc(c.rated||'?')} A (${esc(c.std)}) · ${esc(c.volt)} V${c.ah?' · '+esc(c.ah)+' Ah':''}</div>
+  <div>${l?`Utolsó akkumulátor-teszt (Battery Test): <b>${days} napja</b> · SoH ${esc(l.v.soh||'–')}% · ${esc(l.verdict||'')}${days>60?' <span class="b wn">esedékes</span>':''}`:'<span class="mu">Még nincs akkumulátor-teszt.</span>'}</div>
+  <div class="row" style="margin-top:8px"><button onclick="window.ec=D.cars.find(c=>c.id==='${c.id}');render()">Szerkeszt</button><button onclick="newT('${c.id}')">Új teszt</button><button class="d" onclick="delCar('${c.id}')">Töröl</button></div></div>`}).join('');
+ return`${list||'<div class="card mu">Még nincs autó. Add hozzá lent az elsőt.</div>'}<div class="card"><h2>${e.id?'Autó szerkesztése':'Új autó'}</h2>
+ <div class="g"><label>SK rendszám*<input id="f_plate" value="${esc(e.plate?plF(e.plate):'')}" placeholder="BA123AB" oninput="plHint()"></label><label>Márka<input id="f_make" value="${esc(e.make||'')}"></label>
+ <label>Típus<input id="f_model" value="${esc(e.model||'')}"></label><label>Évjárat<input id="f_year" value="${esc(e.year||'')}"></label>
+ <label>Akku márka/típus<input id="f_brand" value="${esc(e.brand||'')}"></label><label>Akku fajta (Type)<select id="f_type">${o(TYPES)}</select></label>
+ <label>Szabvány (Standard)<select id="f_std">${o(STDS)}</select></label><label>Névleges áram (Battery Rated) A<input id="f_rated" type="number" value="${esc(e.rated||'')}"></label>
+ <label>Rendszerfeszültség<select id="f_volt">${[12,24,6].map(x=>`<option ${(e.volt||12)==x?'selected':''}>${x}</option>`).join('')}</select></label><label>Kapacitás (Ah)<input id="f_ah" type="number" value="${esc(e.ah||'')}"></label></div>
+ <div id="ph" class="mu" style="font-size:13px;min-height:20px"></div><div class="row"><button class="p" onclick="saveCar()">Mentés</button>${e.id?'<button onclick="window.ec=null;render()">Mégse</button>':''}</div></div>`}
+function plHint(){const p=plN(f_plate.value);ph.textContent=!p?'':/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(p)?'Érvényes SK formátum: '+plF(p):'A szokásos SK forma: 2 betű + 3 szám + 2 betű (pl. BA 123 AB). Egyedi rendszám is menthető.'}
+function saveCar(){const p=plN(f_plate.value);if(!p){alert('A rendszám kötelező.');return}
+ if(D.cars.some(c=>c.plate===p&&c.id!==(window.ec||{}).id)){alert('Ez a rendszám már szerepel.');return}
+ const c=Object.assign(window.ec||{id:uid()},{plate:p,make:f_make.value,model:f_model.value,year:f_year.value,brand:f_brand.value,type:f_type.value,std:f_std.value,rated:f_rated.value,volt:f_volt.value,ah:f_ah.value,u:now()});
+ if(!D.cars.includes(c))D.cars.push(c);window.ec=null;save('Autó mentve: '+plF(p))}
+function delCar(id){const c=D.cars.find(c=>c.id===id);if(!confirm('Biztosan törlöd: '+plF(c.plate)+'? A hozzá tartozó tesztek is törlődnek.'))return;
+ const t=now();D.del.push({id,u:t});D.tests.filter(x=>x.car===id).forEach(x=>D.del.push({id:x.id,u:t}));D.cars=D.cars.filter(x=>x.id!==id);D.tests=D.tests.filter(x=>x.car!==id);save('Autó törölve: '+plF(c.plate))}
+function newT(id){fc=id;tab='test';draft=null;render()}
+function vTest(){if(!D.cars.length)return'<div class="card">Előbb adj hozzá egy autót az Autók fülön.</div>';
+ const d=draft||{kind:'battery',v:{},verdict:'',src:'kézi'},dt=new Date(now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+ return`<div class="card"><h2>QR-kód (QR Code) feltöltése</h2><p class="mu">Fotózd le vagy mentsd el a teszter kijelzőjén lévő QR-kódot, majd töltsd fel. Az app kiolvassa és értelmezi az értékeket.</p>
+ <div class="row"><label style="margin:0"><span class="b ok" style="cursor:pointer;padding:8px 14px">QR-kép feltöltése / fotó</span><input type="file" accept="image/*" capture="environment" hidden onchange="onFile(this)"></label></div>
+ <label>…vagy a QR szövegének/linkjének beillesztése<textarea id="f_raw" rows="2"></textarea></label><button onclick="f_raw.value&&onRaw(f_raw.value.trim())">Értelmezés</button></div>
+ <div class="card"><h2>Teszt adatai</h2><div class="g"><label>Autó<select id="t_car">${D.cars.map(c=>`<option value="${c.id}" ${fc===c.id?'selected':''}>${esc(plF(c.plate))} ${esc(c.model)}</option>`).join('')}</select></label>
+ <label>Teszt fajtája (Test)<select id="t_kind" onchange="draft={...d0(),kind:this.value,v:{}};render()">${Object.entries(KN).map(([k,n])=>`<option value="${k}" ${d.kind===k?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label>Időpont<input id="t_d" type="datetime-local" value="${dt}"></label><label>Külső hőmérséklet (°C)<input id="t_tmp" type="number"></label>
+ ${FL[d.kind].map(([k,n])=>`<label>${n}<input id="v_${k}" value="${esc(d.v[k]??'')}" inputmode="decimal"></label>`).join('')}
+ <label>Eredmény (Result)<input id="t_ver" list="vl" value="${esc(d.verdict)}"></label></div><datalist id="vl">${VERD.map(x=>`<option>${x}</option>`).join('')}</datalist>
+ <label>Megjegyzés<input id="t_n" placeholder="pl. motor hideg, fényszóró ki"></label>
+ ${d.raw?`<details><summary>Nyers QR-tartalom</summary><pre>${esc(d.raw)}</pre></details>`:''}
+ <div class="row" style="margin-top:8px"><button class="p" onclick="saveT()">Mentés GitHubra</button></div></div>`}
+function d0(){return{kind:t_kind.value,verdict:'',raw:draft&&draft.raw,src:'kézi'}}
+function saveT(){const kind=t_kind.value,v={};FL[kind].forEach(([k])=>{const x=$('#v_'+k).value.trim();if(x)v[k]=x.replace(',','.')});
+ if(!Object.keys(v).length&&!t_ver.value){alert('Adj meg legalább egy értéket vagy az eredményt.');return}
+ const car=D.cars.find(c=>c.id===t_car.value);if(kind==='battery'&&!v.rated&&car&&car.rated)v.rated=car.rated;
+ D.tests.push({id:uid(),car:t_car.value,kind,d:new Date(t_d.value).getTime()||now(),tmp:t_tmp.value,v,verdict:t_ver.value.toUpperCase(),note:t_n.value,raw:draft&&draft.raw||'',src:draft?draft.src:'kézi',u:now()});
+ draft=null;tab='hist';save('Teszt mentve: '+KN[kind]+' – '+(car?plF(car.plate):''))}
+function vHist(){const L=D.tests.filter(t=>!fc||t.car===fc).sort((a,b)=>b.d-a.d);
+ return`<div class="card"><label>Szűrés autóra<select onchange="fc=this.value;render()"><option value="">Minden autó</option>${D.cars.map(c=>`<option value="${c.id}" ${fc===c.id?'selected':''}>${esc(plF(c.plate))}</option>`).join('')}</select></label></div>`+
+ (L.map(t=>{const car=D.cars.find(c=>c.id===t.car);return`<div class="card"><div class="row"><b>${KN[t.kind]}</b><span class="mu">${new Date(t.d).toLocaleString('hu')}</span><span class="pl" style="font-size:16px">${esc(car?plF(car.plate):'?')}</span>${t.verdict?`<span class="b">${esc(t.verdict)}</span>`:''}</div>
+ <div>${FL[t.kind].filter(([k])=>t.v[k]).map(([k,n])=>`${n}: <b>${esc(t.v[k])}</b>`).join(' · ')}${t.tmp?' · '+esc(t.tmp)+' °C':''}</div>
+ ${assess(t,car).map(([c,x])=>`<div class="${c}">● ${x}</div>`).join('')}${t.note?`<div class="mu">${esc(t.note)}</div>`:''}
+ <div class="row" style="margin-top:6px"><button class="d" onclick="delT('${t.id}')">Töröl</button></div></div>`}).join('')||'<div class="card mu">Még nincs mentett teszt.</div>')}
+function delT(id){if(!confirm('Biztosan törlöd ezt a tesztet?'))return;D.del.push({id,u:now()});D.tests=D.tests.filter(t=>t.id!==id);save('Teszt törölve')}
+/* tudástár */
+const KB=[
+['A teszter röviden','<p>Típus: Premium car battery tester USBD1 A1 (HG11474). 6/12/24 V <b>ólomsavas</b> akkumulátorokat vizsgál, valamint az indító- és töltőrendszert. Bemeneti tartomány 5–32 V, <b>működési környezeti hőmérséklet 0…+45 °C</b>, max. 95% páratartalom. Csak magáncélú használatra való. Az eredményt QR-kódon keresztül a telefonod jeleníti meg.</p><p>A szabványonként mérhető tartomány autóknál EN/CCA/CA/MCA/SAE esetén 100–2000 A, IEC/DIN esetén 100–1400 A.</p>'],
+['Előkészület (Preparation) és biztonság','<ul><li>Piros csipesz (+) a pozitív, fekete (–) a negatív sarura. A kijelző pár másodperc alatt bekapcsol.</li><li><b>Közvetlenül a sarura</b> csíptess, ne a sarut szorító acélcsavarra: pontatlan lehet a mérés.</li><li>Oxidált, korrodált saru rossz vezetést ad: tisztítsd meg. Motorolaj ne kerüljön a csipeszre.</li><li>Akkumulátor-teszthez a motor és minden fogyasztó legyen kikapcsolva.</li><li>Önindító- és töltési tesztnél: rögzítőfék be, üres fokozat, ne hagyd felügyelet nélkül az autót, tartsd távol a kezed a szíjaktól és a ventilátortól.</li><li>Az akkumulátor gőze gyúlékony: nem szabad dohányozni. Szerszámot ne tegyél az akkumulátorra (rövidzárlat).</li><li>Teszt után vedd le a csipeszeket. Ne nyisd fel a készüléket, alkoholos folyadékkal ne töröld.</li></ul>'],
+['Akkumulátor-teszt (Battery Test)','<p>Menü: alkalmazás (Motorcycle/Car/Truck: motor/autó/teherautó) → <b>Type</b> (akku fajta) (Regular Flooded, AGM Flat Plate, AGM Spiral, GEL, EFB) → <b>Standard</b> (szabvány) → <b>Battery Rated</b> (névleges érték; a címkén lévő érték). A rossz típus vagy szabvány megválasztása hamis eredményt ad.</p><p>Az eredmény SoH, SoC, mért érték, feszültség, arány és belső ellenállás. Az AGM Flat Plate a lapos lemezes AGM (pl. Exide AGM), az AGM Spiral a hengeres, spirálcellás típus.</p>'],
+['Az 5 eredmény jelentése (Battery test result)','<table><tr><td><b>GOOD BATTERY</b></td><td>Az akkumulátor egészséges.</td></tr><tr><td><b>GOOD – RECHARGE</b></td><td>Jó, de gyengébb teljesítmény; használat előtt tölteni kell.</td></tr><tr><td><b>REPLACE</b></td><td>Az akkumulátor kimerült, cserélni kell. Még indíthat, de csak rövid ideig.</td></tr><tr><td><b>CHARGE – RETEST</b></td><td>A töltöttség túl alacsony a pontos méréshez: töltés után ismételd meg.</td></tr><tr><td><b>BAD CELL</b></td><td>Hibás cella van az akkumulátorban: cserélni kell.</td></tr></table>'],
+['CCA (Cold Cranking Amps) és szabványok (Standard)','<p><b>CCA (Cold Cranking Amps)</b>: az az áram, amelyet a teljesen feltöltött akkumulátor –18 °C-on 30 másodpercig le tud adni. Minél nagyobb, annál erősebb az indítóképesség. A szabványok (EN, SAE, DIN, IEC) eltérő módszerrel mérnek, ezért <b>mindig a címkén feltüntetett szabványt és értéket</b> add meg. Európai akkumulátoron általában EN van (pl. 800 A EN).</p>'],
+['SoH, SoC, belső ellenállás (Resistance)','<ul><li><b>SoH (State of Health)</b>: egészségi állapot %-ban, az új állapothoz képest. Ez az igazi öregedési mutató.</li><li><b>SoC (State of Charge)</b>: pillanatnyi töltöttség. Alacsony SoC-nál az eredmény pontatlan, ezért tölts és ismételd meg.</li><li><b>Mért CCA (Measured) / arány (Ratio)</b>: a mért indítóáram a névlegeshez képest.</li><li><b>Belső ellenállás (Resistance, mΩ)</b>: minél kisebb, annál jobb. Az öregedő akkumulátoron nő; a trendje többet mond egyetlen értéknél.</li></ul>'],
+['Önindító (Cranking) teszt: mit jelent valójában?','<p>Nem a berendezést külön, hanem az <b>egész indítási láncot</b> terheli: az önindító több száz amper áramot vesz fel, a teszter közben méri, mennyire esik be az akkumulátor feszültsége. Három értéket ad: <b>indítási idő</b> (Duration, ms), <b>indítási állapot</b> (start-up status) és <b>indítási feszültség</b> (Cranking Voltage, a mélypont).</p><ul><li>12 V-os rendszernél ökölszabályként 9,6 V felett jó a mélypont; 24 V-nál kétszeres.</li><li>Alacsony feszültség + gyenge akku (alacsony SoH): az akkumulátor a hibás.</li><li>Alacsony feszültség + jó akku: rossz kábel/saru vagy az önindító vesz fel túl nagy áramot.</li><li>A hosszabbodó indítási idő önmagában nem hiba, de ha hónapról hónapra nő, romlik a rendszer.</li></ul><p>A teszt alatt a motort <b>nem szabad leállítani</b>; ha nem indul be, a teszt nem folytatható.</p>'],
+['Töltési (Charging) teszt','<p>A generátor és a töltőrendszer vizsgálata, három lépésben, járó motorral:</p><ul><li><b>Terhelés nélkül (Unloaded)</b>, 2500–3000 f/perc körül ~10 mp. Ökölszabály: 12 V-on 13,5–14,9 V jó.</li><li><b>Terheléssel (Loaded)</b>: fényszóró és klíma max. fokozaton, alapjáraton 10 mp. A feszültség ne essen 13,2 V alá.</li><li><b>Hullámosság (Ripple)</b>: a hullámosság (mV). Magas érték a generátor diódahibájára utal.</li></ul><p><b>NO OUTPUT</b>: a generátor nem tölt: azonnal ellenőrizd, mert az akku kimerülésekor az autó leáll. Az <b>okos (szabályozott) generátor</b> teli akkunál szándékosan alacsonyabb feszültséget adhat, ezért terheléssel is nézd.</p>'],
+['Hullámforma (Waveform)','<p>A feszültség időbeli lefutását mutatja (min/max értékkel). A Back gomb után az OK-val elmentheted a feszültségadatot. Indításkor jól látszik a feszültség beesése és visszatérése.</p>'],
+['QR-kód (QR Code) és kiolvasás','<p>QR Code menü: Battery/Cranking/Charging, vagy <b>ALL</b> (mindegyik egyben). Ha a telefon kamerája nem olvassa, próbáld böngészőből, közösségi app-ból vagy QR-olvasó appból. Ez az app a feltöltött képet kiolvassa; ha a tartalom nem értelmezhető, a nyers szöveget elmenti, az értékeket kézzel is megadhatod.</p>'],
+['Hideg idő és –10 °C','<p>A CCA névleges értéke –18 °C-ra vonatkozik, de a <b>készülék 0 °C alatt nem használható</b>: a vizsgálatot fűtött helyen végezd. Ha a készülék hőmérsékleti hatást érzékel, rákérdez, hogy a környezet 0 °C felett vagy alatt van. Ha az autó épp közlekedett, válaszd a <b>BEFORE CHARGING</b> lehetőséget.</p><p>Téli ökölszabály: 80% feletti mért/névleges arány jó tartalék, 60–80% között figyelni kell, 60% alatt a hideg indulás kockázatos. Ez nem gyártói érték, csak segédlet.</p>'],
+['Hibaelhárítás (Troubleshooting) és ápolás','<p>Ha nem kapcsol be a kijelző: nincs jó helyen a két csipesz, oxidált a saru vagy üres az akkumulátor. Tisztítsd puha, száraz ruhával; vízbe ne mártsd, agresszív szert ne használj. Tárold az eredeti csomagolásban, száraz helyen, gyerekektől elzárva. Garancia: 3 év a vásárlástól, őrizd meg a számlát.</p>']];
+function vKb(){return`<div class="card"><h2>Tudástár</h2>${KB.map(([t,h])=>`<details><summary>${t}</summary>${h}</details>`).join('')}</div>`}
+render();if(C.token)sync();else st('','Csak helyben');
+</script></body></html>
