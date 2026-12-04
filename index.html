@@ -56,7 +56,7 @@ dialog::backdrop{background:#000a}
 const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),now=()=>Date.now();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const TYPES=['Regular Flooded','AGM Flat Plate','AGM Spiral','GEL','EFB'],STDS=['CCA','EN','SAE','DIN','IEC','CA','MCA','BCI','GB','JIS'];
-const VERD=['GOOD BATTERY','GOOD - RECHARGE','REPLACE','CHARGE - RETEST','BAD CELL','NORMAL','NO OUTPUT'];
+const VERD=['LOW','VOLTAGE LOW','GOOD BATTERY','GOOD - RECHARGE','REPLACE','CHARGE - RETEST','BAD CELL','NORMAL','NO OUTPUT'];
 const KN={battery:'Akkumulátor-teszt (Battery Test)',cranking:'Önindító teszt (Cranking Test)',charging:'Töltési teszt (Charging Test)'};
 const FL={battery:[['soh','Egészségi állapot (SoH, State of Health) %'],['soc','Töltöttség (SoC, State of Charge) %'],['cca','Mért érték (Measured) A'],['volt','Feszültség (Voltage) V'],['rated','Névleges (Battery Rated) A'],['res','Belső ellenállás (Resistance) mΩ']],
 cranking:[['dur','Indítás ideje (Duration) ms'],['cv','Indítási feszültség (Cranking Voltage) V']],charging:[['unl','Terhelés nélkül (Unloaded) V'],['ld','Terheléssel (Loaded) V'],['rip','Hullámosság (Ripple) mV']]};
@@ -100,17 +100,24 @@ async function decodeImg(file){const bm=await createImageBitmap(file);let s=Math
  const d=x.getImageData(0,0,cv.width,cv.height),q=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});return q?q.data:null}
 const KM={soh:'soh',soc:'soc',measured:'cca',measuredcca:'cca',cca:'cca',voltage:'volt',volt:'volt',vol:'volt',rated:'rated',ratedvalue:'rated',rating:'rated',resistance:'res',ir:'res',internalresistance:'res',
 duration:'dur',startduration:'dur',crankingduration:'dur',crankingvoltage:'cv',startvoltage:'cv',startupvoltage:'cv',unloaded:'unl',unloadedvoltage:'unl',loaded:'ld',loadedvoltage:'ld',ripple:'rip',ripplevoltage:'rip',standard:'std',std:'std'};
-function parseQR(raw){const v={};let t=raw;try{t=decodeURIComponent(raw)}catch(e){}
+function decD(d){const n=(a,b)=>parseInt(d.slice(a,b),10),f=(a,b)=>(n(a,b)/100).toFixed(2),k=d[52],v={};let verdict='';
+ if(k==='1'){v.rated=String(n(1,5));v.volt=f(5,9);v.cca=String(n(9,13));v.soc=String(n(15,18));v.soh=String(n(18,21));v.res=f(21,26);verdict={3:'GOOD - RECHARGE'}[d[14]]||''}
+ else if(k==='2'){v.cv=f(27,31);v.dur=String(n(31,35));verdict={2:'LOW'}[d[35]]||''}
+ else{v.ld=f(38,42);v.unl=f(42,46);v.rip=String(n(46,50));verdict={3:'VOLTAGE LOW'}[d[50]]||''}
+ return{kind:{1:'battery',2:'cranking',3:'charging'}[k]||'battery',v,verdict,date:''}}
+function parseQR(raw){const dm=raw.match(/[?&]d=(\d{53})(?!\d)/);if(dm)return decD(dm[1]);const v={};let t=raw;try{t=decodeURIComponent(raw)}catch(e){}
  const put=(k,val)=>{const m=KM[String(k).toLowerCase().replace(/[^a-z]/g,'')];if(m&&v[m]===undefined&&val!==''&&val!=null)v[m]=String(val).replace(',','.').replace(/[^\d.\-a-zA-Z]/g,'')};
  try{const j=JSON.parse(t);(function w(o){for(const k in o){typeof o[k]==='object'&&o[k]?w(o[k]):put(k,o[k])}})(j)}catch(e){}
  try{const u=new URL(t);u.searchParams.forEach((val,k)=>put(k,val));new URLSearchParams(u.hash.slice(1)).forEach((val,k)=>put(k,val))}catch(e){}
- for(const m of t.matchAll(/([A-Za-z][A-Za-z _-]{1,24}?)\s*[:=]\s*(-?\d+(?:[.,]\d+)?)/g))put(m[1],m[2]);
- const vd=(t.match(/GOOD\s*[-–]?\s*RECHARGE|GOOD\s*BATTERY|REPLACE|CHARGE\s*[-–]?\s*RETEST|BAD\s*CELL|NO\s*OUTPUT|NORMAL/i)||[''])[0].toUpperCase().replace(/\s*[-–]\s*/,' - ');
+ for(const m of t.matchAll(/([A-Za-z][A-Za-z _-]{1,24}?)\s*[:=]?\s+(-?\d+(?:[.,]\d+)?)/g))put(m[1],m[2]);
+ if(v.soh===undefined&&/SoH/i.test(t)){const pc=[...t.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)];if(pc[0])v.soh=pc[0][1];if(pc[1]&&v.soc===undefined)v.soc=pc[1][1]}
+ const tm=t.match(/TIME\s*(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/i),date=tm?tm[1]+'T'+tm[2]:'';
+ const vd=(t.match(/GOOD\s*[-–]?\s*RECHARGE|GOOD\s*BATTERY|REPLACE|CHARGE\s*[-–]?\s*RETEST|BAD\s*CELL|NO\s*OUTPUT|VOLTAGE\s+LOW|\bLOW\b|NORMAL/i)||[''])[0].toUpperCase().replace(/\s*[-–]\s*/,' - ');
  const kind=(v.unl||v.ld||v.rip)?'charging':(v.dur||v.cv)?'cranking':'battery';
- if(v.std)v.std=v.std.toUpperCase();return{kind,v,verdict:vd}}
+ if(v.std)v.std=v.std.toUpperCase();return{kind,v,verdict:vd,date}}
 async function onFile(el){const f=el.files[0];if(!f)return;let r=null;try{r=await decodeImg(f)}catch(e){}
  if(!r){alert('Nem találtam QR-kódot a képen. Fotózd közelebbről, tükröződés nélkül, vagy illeszd be a tartalmát kézzel.');return}onRaw(r)}
-function onRaw(r){const p=parseQR(r);draft={kind:p.kind,v:p.v,verdict:p.verdict,raw:r,src:'qr'};render()}
+function onRaw(r){const p=parseQR(r);draft={kind:p.kind,v:p.v,verdict:p.verdict,raw:r,src:'qr',date:p.date};render()}
 /* értékelés (ökölszabály) */
 function assess(t,car){const v=t.v,n=k=>parseFloat(v[k]),x=(car&&+car.volt)||12,f=x/12,o=[];
  if(t.kind==='battery'){const r=n('cca')/n('rated');if(isFinite(r))o.push(r>=.8?['ok','CCA '+Math.round(r*100)+'% a névlegesből: jó tartalék']:r>=.6?['wn','CCA '+Math.round(r*100)+'%: figyeld gyakrabban']:['bd','CCA '+Math.round(r*100)+'%: téli indulás kockázatos']);
@@ -118,6 +125,7 @@ function assess(t,car){const v=t.v,n=k=>parseFloat(v[k]),x=(car&&+car.volt)||12,
  if(t.kind==='cranking'){const c=n('cv');if(isFinite(c))o.push(c>=9.6*f?['ok','Indítási mélypont rendben (≥ '+9.6*f+' V)']:c>=9*f?['wn','Indítási mélypont határeset']:['bd','Indításkor túl mélyre esik a feszültség'])}
  if(t.kind==='charging'){const u=n('unl'),l=n('ld'),p=n('rip');
   if(isFinite(u))o.push(u>=13.5*f&&u<=14.9*f?['ok','Töltőfeszültség rendben']:['wn','Töltőfeszültség a tartományon kívül (okos generátornál lehet normális)']);
+  if(/VOLTAGE LOW/.test(t.verdict)&&u>=13.5*f)o.push(['wn','A teszter „VOLTAGE LOW” értékelése hibás: a mért feszültségek rendben vannak']);
   if(isFinite(l))o.push(l>=13.2*f?['ok','Terhelés alatt tartja a feszültséget']:['bd','Terhelés alatt leesik – generátor/szíj/kábel?']);
   if(isFinite(p))o.push(p<=100?['ok','Hullámosság alacsony']:p<=500?['wn','Hullámosság emelkedett']:['bd','Nagy hullámosság – dióda hiba gyanú'])}
  return o}
@@ -152,10 +160,10 @@ function vTest(){if(!D.cars.length)return'<div class="card">Előbb adj hozzá eg
  const d=draft||{kind:'battery',v:{},verdict:'',src:'kézi'},dt=new Date(now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
  return`<div class="card"><h2>QR-kód (QR Code) feltöltése</h2><p class="mu">Fotózd le vagy mentsd el a teszter kijelzőjén lévő QR-kódot, majd töltsd fel. Az app kiolvassa és értelmezi az értékeket.</p>
  <div class="row"><label style="margin:0"><span class="b ok" style="cursor:pointer;padding:8px 14px">QR-kép feltöltése / fotó</span><input type="file" accept="image/*" capture="environment" hidden onchange="onFile(this)"></label></div>
- <label>…vagy a QR szövegének/linkjének beillesztése<textarea id="f_raw" rows="2"></textarea></label><button onclick="f_raw.value&&onRaw(f_raw.value.trim())">Értelmezés</button></div>
+ <label>…vagy a QR linkjének / az eredményoldal szövegének beillesztése<textarea id="f_raw" rows="2"></textarea></label><button onclick="f_raw.value&&onRaw(f_raw.value.trim())">Értelmezés</button></div>
  <div class="card"><h2>Teszt adatai</h2><div class="g"><label>Autó<select id="t_car">${D.cars.map(c=>`<option value="${c.id}" ${fc===c.id?'selected':''}>${esc(plF(c.plate))} ${esc(c.model)}</option>`).join('')}</select></label>
  <label>Teszt fajtája (Test)<select id="t_kind" onchange="draft={...d0(),kind:this.value,v:{}};render()">${Object.entries(KN).map(([k,n])=>`<option value="${k}" ${d.kind===k?'selected':''}>${n}</option>`).join('')}</select></label>
- <label>Időpont<input id="t_d" type="datetime-local" value="${dt}"></label><label>Külső hőmérséklet (°C)<input id="t_tmp" type="number"></label>
+ <label>Időpont<input id="t_d" type="datetime-local" value="${d.date||dt}"></label><label>Külső hőmérséklet (°C)<input id="t_tmp" type="number"></label>
  ${FL[d.kind].map(([k,n])=>`<label>${n}<input id="v_${k}" value="${esc(d.v[k]??'')}" inputmode="decimal"></label>`).join('')}
  <label>Eredmény (Result)<input id="t_ver" list="vl" value="${esc(d.verdict)}"></label></div><datalist id="vl">${VERD.map(x=>`<option>${x}</option>`).join('')}</datalist>
  <label>Megjegyzés<input id="t_n" placeholder="pl. motor hideg, fényszóró ki"></label>
